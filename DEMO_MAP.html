@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚌 Bus Tracking System - LIVE DEMO</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+        }
+        .header {
+            background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+            color: white;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        .status {
+            background: white;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            background: #4caf50;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        #map {
+            height: calc(100vh - 160px);
+            width: 100%;
+        }
+        .info-panel {
+            position: absolute;
+            top: 180px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+            max-width: 300px;
+        }
+        .info-panel h3 {
+            font-size: 16px;
+            margin-bottom: 10px;
+            color: #1976d2;
+        }
+        .info-item {
+            font-size: 13px;
+            margin: 5px 0;
+            padding: 5px;
+            background: #f5f5f5;
+            border-radius: 4px;
+        }
+        .info-label {
+            font-weight: 600;
+            color: #555;
+        }
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 8px 0;
+            font-size: 13px;
+        }
+        .legend-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .bus-icon {
+            background: #1976d2;
+            color: white;
+            font-size: 12px;
+        }
+        .route-line {
+            width: 24px;
+            height: 3px;
+            background: #ff9800;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚌 Bus Tracking System - LIVE DEMO</h1>
+        <p>Real GPS data collected from ETM module - Bus KA01-1001 on Route RT-500K</p>
+    </div>
+
+    <div class="status">
+        <div class="status-item">
+            <div class="status-dot"></div>
+            <span><strong>System Status:</strong> Running</span>
+        </div>
+        <div class="status-item">
+            <span><strong>GPS Points:</strong> <span id="pointCount">0</span></span>
+        </div>
+        <div class="status-item">
+            <span><strong>Location:</strong> Karur, Tamil Nadu</span>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="info-panel">
+        <h3>📍 Current Bus Information</h3>
+        <div class="info-item">
+            <span class="info-label">Bus ID:</span> KA01-1001
+        </div>
+        <div class="info-item">
+            <span class="info-label">Route:</span> RT-500K
+        </div>
+        <div class="info-item">
+            <span class="info-label">Speed:</span> <span id="speed">--</span> km/h
+        </div>
+        <div class="info-item">
+            <span class="info-label">Satellites:</span> <span id="satellites">--</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Accuracy:</span> <span id="accuracy">--</span>m
+        </div>
+    </div>
+
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-icon bus-icon">🚌</div>
+            <span>Bus Location Points</span>
+        </div>
+        <div class="legend-item">
+            <div class="route-line"></div>
+            <span>Bus Route Path</span>
+        </div>
+    </div>
+
+    <script>
+        // GPS data collected from the ETM module
+        const gpsPoints = [
+            {"latitude": 12.96622717494584, "longitude": 77.59401818565642, "speed": 29.01758372854607, "heading": 350.8035668714255, "accuracy": 9.2079666782736, "altitude": 864.2404497687506, "satellites": 12},
+            {"latitude": 12.978976086733345, "longitude": 77.60108223492956, "speed": 47.320756647680625, "heading": 307.4367874143689, "accuracy": 3.2846474962522656, "altitude": 805.5789890495624, "satellites": 4},
+            {"latitude": 12.979111127112699, "longitude": 77.58911337657753, "speed": 38.955111644199135, "heading": 334.9999816730094, "accuracy": 8.281372906348091, "altitude": 879.9093356589808, "satellites": 4},
+            {"latitude": 12.963136803374116, "longitude": 77.58815996351916, "speed": 32.56459474886722, "heading": 95.40365888423811, "accuracy": 6.495361451223949, "altitude": 879.205000450103, "satellites": 9},
+            {"latitude": 12.972216963381111, "longitude": 77.59388893389999, "speed": 21.13663224190002, "heading": 238.94452863521627, "accuracy": 4.660556885422228, "altitude": 812.4248012904583, "satellites": 5},
+            {"latitude": 12.973883245568468, "longitude": 77.59254038391883, "speed": 30.158381644448365, "heading": 242.16800539568527, "accuracy": 9.856541576077628, "altitude": 824.8733738984611, "satellites": 7},
+            {"latitude": 12.978034228262558, "longitude": 77.59566810593931, "speed": 30.60465377764108, "heading": 229.12458899368923, "accuracy": 4.1786434678294295, "altitude": 883.9405687253376, "satellites": 7},
+            {"latitude": 12.962591255274384, "longitude": 77.60157338536352, "speed": 28.901473814059024, "heading": 164.92763861621148, "accuracy": 5.548695412620809, "altitude": 820.9847099440993, "satellites": 5},
+            {"latitude": 12.967318993517551, "longitude": 77.58584337777214, "speed": 32.67000456767538, "heading": 347.41243298423603, "accuracy": 9.561546733379778, "altitude": 850.9271248673822, "satellites": 6},
+            {"latitude": 12.971149417559646, "longitude": 77.5970015215437, "speed": 21.51615392063476, "heading": 304.2728034585994, "accuracy": 7.167128861022104, "altitude": 893.4020161971193, "satellites": 8},
+            {"latitude": 12.97042992033806, "longitude": 77.58573526225332, "speed": 41.56224306667261, "heading": 226.3424164869758, "accuracy": 7.546706689295089, "altitude": 812.5639192254926, "satellites": 9},
+            {"latitude": 12.97829175575623, "longitude": 77.59593032614002, "speed": 40.88645774888058, "heading": 115.68679498101571, "accuracy": 4.289141019118145, "altitude": 817.0289193916411, "satellites": 5},
+            {"latitude": 12.963611695361744, "longitude": 77.5899994421391, "speed": 42.63690704480931, "heading": 144.9416908361781, "accuracy": 5.64003386222524, "altitude": 845.4002710647832, "satellites": 7},
+            {"latitude": 12.980241771817552, "longitude": 77.58873828868497, "speed": 25.283093211398015, "heading": 153.6159457398959, "accuracy": 4.131341707894109, "altitude": 893.4523451289696, "satellites": 9},
+            {"latitude": 12.963384740280432, "longitude": 77.59151685056732, "speed": 31.09206196531919, "heading": 26.00132174365775, "accuracy": 3.9794144485273413, "altitude": 811.9823099700585, "satellites": 10},
+            {"latitude": 12.969613495587828, "longitude": 77.59909421462723, "speed": 47.8713415793361, "heading": 174.52749797503793, "accuracy": 8.304249922909232, "altitude": 869.1549297136748, "satellites": 12},
+            {"latitude": 12.980685670650864, "longitude": 77.58464218886927, "speed": 34.45107914886559, "heading": 112.17292401975388, "accuracy": 6.145278983717066, "altitude": 853.0832865560477, "satellites": 5},
+            {"latitude": 12.981132976276031, "longitude": 77.58495454963052, "speed": 22.753628753970673, "heading": 64.89136838072933, "accuracy": 8.596770136198103, "altitude": 846.0553076431908, "satellites": 5},
+            {"latitude": 12.969093373877977, "longitude": 77.60196335322709, "speed": 29.220308419257165, "heading": 285.4046973342515, "accuracy": 3.141696333836131, "altitude": 878.9821228274403, "satellites": 4},
+            {"latitude": 12.964298541984668, "longitude": 77.59411091926845, "speed": 43.39123117681599, "heading": 192.15303642554284, "accuracy": 7.540029384562835, "altitude": 866.3669370188337, "satellites": 11}
+        ];
+
+        // Update point count
+        document.getElementById('pointCount').textContent = gpsPoints.length;
+
+        // Calculate center - Karur coordinates
+        const centerLat = 10.9601;
+        const centerLon = 78.0766;
+
+        // Initialize map
+        const map = L.map('map').setView([centerLat, centerLon], 14);
+
+        // Add tile layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Create bus icon
+        const busIcon = L.divIcon({
+            html: '<div style="background: #1976d2; color: white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">🚌</div>',
+            className: 'custom-icon',
+            iconSize: [30, 30],
+            iconAnchor: [15, 15]
+        });
+
+        // Add markers and create route line
+        const routeCoordinates = [];
+        gpsPoints.forEach((point, index) => {
+            const coord = [point.latitude, point.longitude];
+            routeCoordinates.push(coord);
+
+            // Add marker
+            const marker = L.marker(coord, { icon: busIcon }).addTo(map);
+            
+            // Add popup
+            marker.bindPopup(`
+                <b>Bus KA01-1001</b><br>
+                Point ${index + 1} of ${gpsPoints.length}<br>
+                Speed: ${point.speed.toFixed(1)} km/h<br>
+                Satellites: ${point.satellites}<br>
+                Accuracy: ${point.accuracy.toFixed(1)}m
+            `);
+
+            // Auto-open popup for the first point
+            if (index === 0) {
+                marker.openPopup();
+                document.getElementById('speed').textContent = point.speed.toFixed(1);
+                document.getElementById('satellites').textContent = point.satellites;
+                document.getElementById('accuracy').textContent = point.accuracy.toFixed(1);
+            }
+        });
+
+        // Draw route line
+        L.polyline(routeCoordinates, {
+            color: '#ff9800',
+            weight: 4,
+            opacity: 0.7,
+            smoothFactor: 1
+        }).addTo(map);
+
+        // Fit map to show all points
+        map.fitBounds(L.latLngBounds(routeCoordinates), { padding: [50, 50] });
+
+        // Animate through points
+        let currentPoint = 0;
+        setInterval(() => {
+            currentPoint = (currentPoint + 1) % gpsPoints.length;
+            const point = gpsPoints[currentPoint];
+            
+            document.getElementById('speed').textContent = point.speed.toFixed(1);
+            document.getElementById('satellites').textContent = point.satellites;
+            document.getElementById('accuracy').textContent = point.accuracy.toFixed(1);
+        }, 3000);
+
+        console.log('🚌 Bus Tracking System Demo Loaded!');
+        console.log(`📍 Showing ${gpsPoints.length} GPS points collected from ETM module`);
+    </script>
+</body>
+</html>

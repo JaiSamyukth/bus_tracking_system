@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgis/postgis:14-3.3
+    container_name: bus-tracking-db
+    environment:
+      POSTGRES_DB: bus_tracking
+      POSTGRES_USER: bususer
+      POSTGRES_PASSWORD: buspassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - bus-tracking-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: bus-tracking-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - bus-tracking-network
+    restart: unless-stopped
+    command: redis-server --maxmemory 2gb --maxmemory-policy allkeys-lru
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bus-tracking-backend
+    environment:
+      DATABASE_URL: postgresql://bususer:buspassword@postgres:5432/bus_tracking
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key}
+      API_KEY_ETM: ${API_KEY_ETM:-dev-etm-key}
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+      ENVIRONMENT: development
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - bus-tracking-network
+    restart: unless-stopped
+    volumes:
+      - ./backend:/app
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  passenger-app:
+    build:
+      context: ./passenger-app
+      dockerfile: Dockerfile
+    container_name: bus-tracking-passenger
+    environment:
+      REACT_APP_API_BASE_URL: http://localhost:8000
+      REACT_APP_WS_URL: ws://localhost:8000/ws/passenger
+    ports:
+      - "3000:80"
+    networks:
+      - bus-tracking-network
+    restart: unless-stopped
+
+  admin-dashboard:
+    build:
+      context: ./admin-dashboard
+      dockerfile: Dockerfile
+    container_name: bus-tracking-admin
+    environment:
+      REACT_APP_API_BASE_URL: http://localhost:8000
+      REACT_APP_WS_URL: ws://localhost:8000/ws/admin
+    ports:
+      - "3001:80"
+    networks:
+      - bus-tracking-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  bus-tracking-network:
+    driver: bridge

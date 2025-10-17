@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1a73e8">
+    <title>🚌 Bus Tracker Pro</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        /* CSS Variables for theming */
+        :root {
+            --primary: #1a73e8;
+            --primary-dark: #1557b0;
+            --primary-light: #4285f4;
+            --success: #34a853;
+            --warning: #fbbc04;
+            --danger: #ea4335;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8f9fa;
+            --text-primary: #202124;
+            --text-secondary: #5f6368;
+            --border-color: #dadce0;
+            --shadow-sm: 0 1px 2px 0 rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15);
+            --shadow-md: 0 1px 3px 0 rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15);
+            --shadow-lg: 0 8px 12px 6px rgba(60,64,67,.15), 0 4px 4px 0 rgba(60,64,67,.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            padding-bottom: 70px;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Header with gradient */
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 20px 24px;
+            box-shadow: var(--shadow-md);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from { transform: translateY(-100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        /* Google-like search bar */
+        .search-container {
+            padding: 16px 24px;
+            background: var(--bg-primary);
+            position: sticky;
+            top: 82px;
+            z-index: 999;
+            animation: slideDown 0.4s ease-out;
+        }
+
+        .search-wrapper {
+            position: relative;
+            animation: scaleIn 0.3s ease-out;
+        }
+
+        @keyframes scaleIn {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 14px 48px 14px 48px;
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            background: white;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .search-input:focus {
+            border-color: var(--primary);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+            font-size: 20px;
+        }
+
+        .clear-search {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 20px;
+            cursor: pointer;
+            padding: 4px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .clear-search.visible {
+            opacity: 1;
+        }
+
+        /* Tabs with smooth indicator */
+        .tabs {
+            display: flex;
+            background: var(--bg-primary);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 154px;
+            z-index: 998;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .tab {
+            flex: 1;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text-secondary);
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            font-size: 14px;
+        }
+
+        .tab:active {
+            background: rgba(26, 115, 232, 0.08);
+        }
+
+        .tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+
+        .tab-icon {
+            font-size: 20px;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        /* Content sections */
+        .content {
+            min-height: calc(100vh - 280px);
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Map styling - Google Maps-like */
+        #map {
+            height: 400px;
+            border-radius: 16px;
+            margin: 16px 24px;
+            box-shadow: var(--shadow-md);
+            overflow: hidden;
+            animation: scaleIn 0.4s ease-out;
+            position: relative;
+            z-index: 1;
+        }
+
+        .leaflet-control-zoom {
+            border: none !important;
+            box-shadow: var(--shadow-md) !important;
+            border-radius: 8px !important;
+            overflow: hidden;
+        }
+
+        .leaflet-control-zoom a {
+            width: 40px !important;
+            height: 40px !important;
+            line-height: 40px !important;
+            font-size: 20px !important;
+            border: none !important;
+            background: white !important;
+            color: var(--text-primary) !important;
+        }
+
+        .leaflet-control-zoom a:hover {
+            background: var(--bg-secondary) !important;
+        }
+
+        /* Cards with micro-interactions */
+        .route-list, .stop-list {
+            padding: 16px 24px;
+        }
+
+        .card {
+            background: white;
+            margin-bottom: 16px;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: var(--shadow-sm);
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            animation: slideUp 0.4s ease-out;
+            animation-fill-mode: both;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card:nth-child(1) { animation-delay: 0.05s; }
+        .card:nth-child(2) { animation-delay: 0.1s; }
+        .card:nth-child(3) { animation-delay: 0.15s; }
+        .card:nth-child(4) { animation-delay: 0.2s; }
+
+        .card:active {
+            transform: scale(0.98);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card:hover {
+            box-shadow: var(--shadow-md);
+            transform: translateY(-4px);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 500;
+            color: var(--primary);
+            margin-bottom: 6px;
+        }
+
+        .card-subtitle {
+            font-size: 15px;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+
+        .card-meta {
+            display: flex;
+            gap: 16px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin: 12px 0;
+        }
+
+        /* ETA card with pulse animation */
+        .eta-container {
+            background: linear-gradient(135deg, #e8f0fe 0%, #f1f8ff 100%);
+            padding: 16px;
+            border-radius: 12px;
+            margin-top: 16px;
+            border-left: 4px solid var(--primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .eta-time {
+            font-size: 32px;
+            font-weight: 500;
+            color: var(--primary);
+            line-height: 1;
+        }
+
+        .eta-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .eta-icon {
+            font-size: 48px;
+            animation: bounce 2s ease-in-out infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+
+        /* Favorite button with heart animation */
+        .fav-btn {
+            background: white;
+            border: 2px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .fav-btn:active {
+            transform: scale(0.95);
+        }
+
+        .fav-btn.active {
+            background: #fce8e6;
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        .fav-btn .heart {
+            display: inline-block;
+            transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        .fav-btn.active .heart {
+            animation: heartBeat 0.6s ease-in-out;
+        }
+
+        @keyframes heartBeat {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(1.3); }
+            50% { transform: scale(1.1); }
+        }
+
+        /* Alert badge */
+        .alert-badge {
+            background: linear-gradient(135deg, var(--success) 0%, #2d8e3f 100%);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 12px;
+            margin: 16px 24px;
+            font-size: 14px;
+            font-weight: 500;
+            box-shadow: var(--shadow-md);
+            animation: slideInBounce 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes slideInBounce {
+            0% { transform: translateY(-100px); opacity: 0; }
+            60% { transform: translateY(10px); opacity: 1; }
+            80% { transform: translateY(-5px); }
+            100% { transform: translateY(0); }
+        }
+
+        /* Bottom navigation */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+            box-shadow: 0 -2px 8px rgba(60,64,67,.15);
+            z-index: 1000;
+        }
+
+        .nav-item {
+            text-align: center;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 8px 16px;
+            border-radius: 12px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            flex: 1;
+            max-width: 100px;
+        }
+
+        .nav-item:active {
+            transform: scale(0.95);
+            background: var(--bg-secondary);
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+        }
+
+        .nav-item.active .nav-icon {
+            transform: scale(1.2);
+        }
+
+        .nav-icon {
+            font-size: 24px;
+            margin-bottom: 4px;
+            transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        .nav-label {
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        /* Bottom sheet */
+        .bottom-sheet {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            border-radius: 24px 24px 0 0;
+            box-shadow: var(--shadow-lg);
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 2000;
+            max-height: 85vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .bottom-sheet.active {
+            transform: translateY(0);
+        }
+
+        .sheet-handle {
+            width: 40px;
+            height: 4px;
+            background: var(--border-color);
+            border-radius: 2px;
+            margin: 12px auto 8px;
+        }
+
+        .sheet-header {
+            padding: 16px 24px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sheet-title {
+            font-size: 20px;
+            font-weight: 500;
+        }
+
+        .close-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .close-btn:active {
+            transform: scale(0.9);
+            background: rgba(255,255,255,0.3);
+        }
+
+        .sheet-content {
+            padding: 24px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        /* Bus detail items */
+        .detail-stat {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-box {
+            background: var(--bg-secondary);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .stat-box:active {
+            transform: scale(0.95);
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 500;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* Action buttons */
+        .action-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: var(--shadow-md);
+            margin-top: 16px;
+        }
+
+        .action-btn:active {
+            transform: scale(0.98);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .action-btn.secondary {
+            background: white;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+
+        /* Loading skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s ease-in-out infinite;
+            border-radius: 8px;
+        }
+
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 90px;
+            left: 24px;
+            right: 24px;
+            background: var(--text-primary);
+            color: white;
+            padding: 16px 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            transform: translateY(200%);
+            transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 3000;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .toast-icon {
+            font-size: 24px;
+        }
+
+        /* Responsive adjustments */
+        @media (min-width: 768px) {
+            .content {
+                max-width: 600px;
+                margin: 0 auto;
+            }
+            
+            .bottom-nav {
+                max-width: 600px;
+                left: 50%;
+                transform: translateX(-50%);
+            }
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 60px 40px;
+            color: var(--text-secondary);
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        .empty-state-text {
+            font-size: 16px;
+        }
+
+        /* Confidence indicator */
+        .confidence-bar {
+            height: 4px;
+            background: var(--bg-secondary);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success) 0%, var(--warning) 100%);
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚌 Bus Tracker Pro</h1>
+        <p>Real-time bus tracking in Karur</p>
+    </div>
+
+    <div class="search-container">
+        <div class="search-wrapper">
+            <span class="search-icon">🔍</span>
+            <input type="text" class="search-input" id="searchInput" placeholder="Search routes, stops, or buses...">
+            <button class="clear-search" id="clearSearch">✕</button>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" data-tab="map">
+            <span class="tab-icon">🗺️</span>
+            Map
+        </div>
+        <div class="tab" data-tab="routes">
+            <span class="tab-icon">🚌</span>
+            Routes
+        </div>
+        <div class="tab" data-tab="stops">
+            <span class="tab-icon">📍</span>
+            Stops
+        </div>
+    </div>
+
+    <div class="content" id="content">
+        <div id="mapContent">
+            <div id="map"></div>
+        </div>
+
+        <div id="routesContent" style="display: none;">
+            <div class="route-list" id="routesList"></div>
+        </div>
+
+        <div id="stopsContent" style="display: none;">
+            <div class="stop-list" id="stopsList"></div>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" data-nav="home">
+            <div class="nav-icon">🏠</div>
+            <div class="nav-label">Home</div>
+        </div>
+        <div class="nav-item" data-nav="favorites">
+            <div class="nav-icon">⭐</div>
+            <div class="nav-label">Saved</div>
+        </div>
+        <div class="nav-item" data-nav="alerts">
+            <div class="nav-icon">🔔</div>
+            <div class="nav-label">Alerts</div>
+        </div>
+        <div class="nav-item" data-nav="profile">
+            <div class="nav-icon">👤</div>
+            <div class="nav-label">Profile</div>
+        </div>
+    </div>
+
+    <div class="bottom-sheet" id="bottomSheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+            <h2 class="sheet-title" id="sheetTitle">Details</h2>
+            <button class="close-btn" onclick="closeSheet()">✕</button>
+        </div>
+        <div class="sheet-content" id="sheetContent"></div>
+    </div>
+
+    <div class="toast" id="toast">
+        <span class="toast-icon">✓</span>
+        <span id="toastMessage">Action completed</span>
+    </div>
+
+    <script>
+        // Data store
+        const data = {
+            routes: [
+                {id: 'RT-1A', name: 'Bus Stand - Thanthoni', origin: 'Karur New Bus Stand', dest: 'Thanthoni', distance: 13, stops: 5, buses: 2, eta: 5},
+                {id: 'RT-2B', name: 'Karur - Kulithalai', origin: 'Karur Town', dest: 'Kulithalai', distance: 18, stops: 8, buses: 1, eta: 12},
+                {id: 'RT-3C', name: 'Karur - Aravakurichi', origin: 'Karur Bus Stand', dest: 'Aravakurichi', distance: 15, stops: 6, buses: 1, eta: 8}
+            ],
+            stops: [
+                {id: 'STP-001', name: 'Karur New Bus Stand', address: 'Main Bus Stand, Karur', lat: 10.9577, lon: 78.0766, buses: 3},
+                {id: 'STP-002', name: 'Kovil Kadai', address: 'Kovil Kadai Junction', lat: 10.9601, lon: 78.0800, buses: 2},
+                {id: 'STP-003', name: 'Karur Town', address: 'Karur Town Center', lat: 10.9620, lon: 78.0750, buses: 1},
+                {id: 'STP-004', name: 'Pasupathipalayam', address: 'Pasupathipalayam Junction', lat: 10.9550, lon: 78.0820, buses: 2},
+                {id: 'STP-005', name: 'Thanthoni', address: 'Thanthoni Bus Stop', lat: 10.9700, lon: 78.0900, buses: 1}
+            ],
+            buses: [
+                {id: 'TN38-1001', route: 'RT-1A', lat: 10.9590, lon: 78.0780, speed: 34, eta: 5},
+                {id: 'TN38-1002', route: 'RT-2B', lat: 10.9610, lon: 78.0760, speed: 28, eta: 12},
+                {id: 'TN38-1003', route: 'RT-3C', lat: 10.9580, lon: 78.0790, speed: 22, eta: 8}
+            ],
+            favorites: JSON.parse(localStorage.getItem('busFavorites') || '[]'),
+            alerts: JSON.parse(localStorage.getItem('busAlerts') || '[]')
+        };
+
+        let map, markers = [], currentTab = 'map';
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            renderContent();
+            setupEventListeners();
+            startRealTimeUpdates();
+        });
+
+        function initMap() {
+            map = L.map('map', {
+                zoomControl: true,
+                attributionControl: false
+            }).setView([10.9601, 78.0766], 13);
+
+            // Google Maps-like tile layer
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19
+            }).addTo(map);
+
+            updateMapMarkers();
+        }
+
+        function updateMapMarkers() {
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+
+            // Add bus markers
+            data.buses.forEach(bus => {
+                const icon = L.divIcon({
+                    html: `<div style="background: linear-gradient(135deg, #34a853 0%, #2d8e3f 100%); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.3); cursor: pointer; transition: transform 0.2s;">🚌</div>`,
+                    iconSize: [40, 40],
+                    className: 'bus-marker'
+                });
+
+                const marker = L.marker([bus.lat, bus.lon], {icon}).addTo(map);
+                marker.on('click', () => showBusDetail(bus.id));
+                markers.push(marker);
+            });
+
+            // Add stop markers
+            data.stops.forEach(stop => {
+                const icon = L.divIcon({
+                    html: `<div style="background: linear-gradient(135deg, #ea4335 0%, #c5221f 100%); width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"></div>`,
+                    iconSize: [24, 24]
+                });
+
+                const marker = L.marker([stop.lat, stop.lon], {icon}).addTo(map);
+                marker.bindPopup(`<div style="text-align: center; padding: 4px;"><strong>${stop.name}</strong><br><span style="font-size: 13px; color: #666;">${stop.buses} buses nearby</span></div>`);
+                markers.push(marker);
+            });
+        }
+
+        function renderContent() {
+            renderRoutes();
+            renderStops();
+        }
+
+        function renderRoutes(search = '') {
+            const container = document.getElementById('routesList');
+            let routes = data.routes;
+
+            if (search) {
+                routes = routes.filter(r => 
+                    r.name.toLowerCase().includes(search.toLowerCase()) ||
+                    r.id.toLowerCase().includes(search.toLowerCase())
+                );
+            }
+
+            if (routes.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div><div class="empty-state-text">No routes found</div></div>';
+                return;
+            }
+
+            const nearbyRoute = routes[0]; // Simulated nearby bus
+            let html = '';
+            
+            if (!search && data.alerts.includes(nearbyRoute.id)) {
+                html += `<div class="alert-badge">🔔 Bus on ${nearbyRoute.id} arriving in ${nearbyRoute.eta} minutes!</div>`;
+            }
+
+            html += routes.map((route, index) => {
+                const isFavorite = data.favorites.includes(route.id);
+                return `
+                    <div class="card" onclick="showRouteDetail('${route.id}')" style="animation-delay: ${index * 0.05}s;">
+                        <div class="card-header">
+                            <div style="flex: 1;">
+                                <div class="card-title">Route ${route.id}</div>
+                                <div class="card-subtitle">${route.name}</div>
+                                <div class="card-meta">
+                                    <span>📏 ${Math.round(route.distance)} km</span>
+                                    <span>📍 ${route.stops} stops</span>
+                                    <span>🚌 ${route.buses} active</span>
+                                </div>
+                            </div>
+                            <button class="fav-btn ${isFavorite ? 'active' : ''}" onclick="event.stopPropagation(); toggleFavorite('${route.id}', 'route')">
+                                <span class="heart">${isFavorite ? '❤️' : '🤍'}</span>
+                                <span>${isFavorite ? 'Saved' : 'Save'}</span>
+                            </button>
+                        </div>
+                        <div class="eta-container">
+                            <div>
+                                <div class="eta-time">${Math.round(route.eta)} min</div>
+                                <div class="eta-label">Next bus arriving</div>
+                                <div class="confidence-bar">
+                                    <div class="confidence-fill" style="width: ${Math.round(75 + Math.random() * 25)}%"></div>
+                                </div>
+                            </div>
+                            <div class="eta-icon">🚌</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = html;
+        }
+
+        function renderStops(search = '') {
+            const container = document.getElementById('stopsList');
+            let stops = data.stops;
+
+            if (search) {
+                stops = stops.filter(s => 
+                    s.name.toLowerCase().includes(search.toLowerCase()) ||
+                    s.address.toLowerCase().includes(search.toLowerCase())
+                );
+            }
+
+            if (stops.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div><div class="empty-state-text">No stops found</div></div>';
+                return;
+            }
+
+            container.innerHTML = stops.map((stop, index) => `
+                <div class="card" onclick="showStopDetail('${stop.id}')" style="animation-delay: ${index * 0.05}s;">
+                    <div class="card-title">📍 ${stop.name}</div>
+                    <div class="card-subtitle">${stop.address}</div>
+                    <div style="background: linear-gradient(135deg, ${stop.buses > 2 ? '#fbbc04' : '#34a853'} 0%, ${stop.buses > 2 ? '#f9ab00' : '#2d8e3f'} 100%); color: white; padding: 14px; border-radius: 12px; text-align: center; margin-top: 16px; font-weight: 500;">
+                        ${Math.round(stop.buses)} buses arriving soon
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function setupEventListeners() {
+            // Tabs
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    currentTab = this.dataset.tab;
+                    
+                    document.getElementById('mapContent').style.display = 'none';
+                    document.getElementById('routesContent').style.display = 'none';
+                    document.getElementById('stopsContent').style.display = 'none';
+
+                    document.getElementById(currentTab + 'Content').style.display = 'block';
+                    if (currentTab === 'map') setTimeout(() => map.invalidateSize(), 100);
+                });
+            });
+
+            // Search
+            const searchInput = document.getElementById('searchInput');
+            const clearBtn = document.getElementById('clearSearch');
+            
+            searchInput.addEventListener('input', function(e) {
+                clearBtn.classList.toggle('visible', e.target.value.length > 0);
+                renderRoutes(e.target.value);
+                renderStops(e.target.value);
+            });
+
+            clearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                clearBtn.classList.remove('visible');
+                renderRoutes();
+                renderStops();
+            });
+
+            // Bottom nav
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.addEventListener('click', function() {
+                    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                    this.classList.add('active');
+                    handleNavigation(this.dataset.nav);
+                });
+            });
+        }
+
+        function handleNavigation(nav) {
+            if (nav === 'favorites') {
+                showFavorites();
+            } else if (nav === 'alerts') {
+                showAlerts();
+            } else if (nav === 'profile') {
+                showProfile();
+            }
+        }
+
+        function showFavorites() {
+            if (data.favorites.length === 0) {
+                showToast('No favorites yet. Tap ❤️ on routes to save them!');
+                return;
+            }
+            
+            const favRoutes = data.routes.filter(r => data.favorites.includes(r.id));
+            document.querySelector('[data-tab="routes"]').click();
+            
+            const container = document.getElementById('routesList');
+            container.innerHTML = '<div style="padding: 20px 0;"><h3 style="color: var(--text-secondary); font-size: 14px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 16px;">⭐ YOUR FAVORITES</h3></div>' + 
+                favRoutes.map((route, index) => {
+                    return `
+                        <div class="card" onclick="showRouteDetail('${route.id}')" style="animation-delay: ${index * 0.05}s;">
+                            <div class="card-header">
+                                <div style="flex: 1;">
+                                    <div class="card-title">Route ${route.id}</div>
+                                    <div class="card-subtitle">${route.name}</div>
+                                </div>
+                                <button class="fav-btn active" onclick="event.stopPropagation(); toggleFavorite('${route.id}', 'route')">
+                                    <span class="heart">❤️</span>
+                                    <span>Saved</span>
+                                </button>
+                            </div>
+                            <div class="eta-container">
+                                <div>
+                                    <div class="eta-time">${route.eta} min</div>
+                                    <div class="eta-label">Next bus arriving</div>
+                                </div>
+                                <div class="eta-icon">🚌</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+        }
+
+        function showAlerts() {
+            document.getElementById('sheetTitle').textContent = '🔔 Alert Settings';
+            document.getElementById('sheetContent').innerHTML = `
+                <div style="margin-bottom: 24px;">
+                    <h4 style="margin-bottom: 12px; color: var(--text-primary);">Active Alerts</h4>
+                    ${data.alerts.length === 0 ? '<p style="color: var(--text-secondary);">No active alerts</p>' : ''}
+                    ${data.alerts.map(alertId => {
+                        const route = data.routes.find(r => r.id === alertId);
+                        return `
+                            <div style="background: var(--bg-secondary); padding: 16px; border-radius: 12px; margin-bottom: 12px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div>
+                                        <strong>Route ${route.id}</strong><br>
+                                        <span style="font-size: 13px; color: var(--text-secondary);">Alert when bus is 5 min away</span>
+                                    </div>
+                                    <button onclick="removeAlert('${alertId}')" style="background: var(--danger); color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer;">Remove</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+                <div>
+                    <h4 style="margin-bottom: 12px; color: var(--text-primary);">Set New Alert</h4>
+                    ${data.routes.map(route => `
+                        <div style="background: white; border: 2px solid var(--border-color); padding: 16px; border-radius: 12px; margin-bottom: 12px; cursor: pointer;" onclick="addAlert('${route.id}')">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <strong>Route ${route.id}</strong><br>
+                                    <span style="font-size: 13px; color: var(--text-secondary);">${route.name}</span>
+                                </div>
+                                <span style="font-size: 24px;">${data.alerts.includes(route.id) ? '✅' : '➕'}</span>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            openSheet();
+        }
+
+        function showProfile() {
+            document.getElementById('sheetTitle').textContent = '👤 Profile';
+            document.getElementById('sheetContent').innerHTML = `
+                <div style="text-align: center; margin-bottom: 32px;">
+                    <div style="width: 80px; height: 80px; background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); border-radius: 50%; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 40px;">👤</div>
+                    <h3>Guest User</h3>
+                    <p style="color: var(--text-secondary); margin-top: 4px;">guest@bustracker.app</p>
+                </div>
+                
+                <div style="background: var(--bg-secondary); padding: 16px; border-radius: 12px; margin-bottom: 16px; cursor: pointer;" onclick="showToast('Sign in feature coming soon!')">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span style="font-size: 24px;">🔐</span>
+                        <div style="flex: 1;">
+                            <strong>Sign In</strong><br>
+                            <span style="font-size: 13px; color: var(--text-secondary);">Access your account</span>
+                        </div>
+                        <span>→</span>
+                    </div>
+                </div>
+
+                <div style="background: var(--bg-secondary); padding: 16px; border-radius: 12px; margin-bottom: 16px; cursor: pointer;" onclick="showToast('Settings feature coming soon!')">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span style="font-size: 24px;">⚙️</span>
+                        <div style="flex: 1;">
+                            <strong>Settings</strong><br>
+                            <span style="font-size: 13px; color: var(--text-secondary);">Preferences and notifications</span>
+                        </div>
+                        <span>→</span>
+                    </div>
+                </div>
+
+                <div style="background: var(--bg-secondary); padding: 16px; border-radius: 12px; margin-bottom: 16px; cursor: pointer;" onclick="showToast('Help center feature coming soon!')">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span style="font-size: 24px;">❓</span>
+                        <div style="flex: 1;">
+                            <strong>Help & Support</strong><br>
+                            <span style="font-size: 13px; color: var(--text-secondary);">Get help or report issues</span>
+                        </div>
+                        <span>→</span>
+                    </div>
+                </div>
+
+                <div style="margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border-color); text-align: center; color: var(--text-secondary); font-size: 13px;">
+                    <p>Bus Tracker Pro v1.0.0</p>
+                    <p style="margin-top: 4px;">Made with ❤️ for public transport</p>
+                </div>
+            `;
+            openSheet();
+        }
+
+        function showRouteDetail(routeId) {
+            const route = data.routes.find(r => r.id === routeId);
+            const buses = data.buses.filter(b => b.route === routeId);
+            
+            document.getElementById('sheetTitle').textContent = `Route ${route.id}`;
+            document.getElementById('sheetContent').innerHTML = `
+                <div style="background: linear-gradient(135deg, #e8f0fe 0%, #f1f8ff 100%); padding: 20px; border-radius: 12px; margin-bottom: 24px;">
+                    <h3 style="color: var(--primary); margin-bottom: 8px;">${route.name}</h3>
+                    <div style="color: var(--text-secondary); font-size: 14px;">
+                        <div>📍 From: ${route.origin}</div>
+                        <div style="margin-top: 4px;">📍 To: ${route.dest}</div>
+                    </div>
+                </div>
+
+                <h4 style="margin-bottom: 16px;">🚌 Active Buses (${buses.length})</h4>
+                ${buses.map(bus => `
+                    <div style="background: white; border: 2px solid var(--border-color); padding: 16px; border-radius: 12px; margin-bottom: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <strong>${bus.id}</strong><br>
+                                <span style="font-size: 13px; color: var(--text-secondary);">Speed: ${Math.round(bus.speed)} km/h</span>
+                            </div>
+                            <div style="text-align: right;">
+                                <div style="font-size: 28px; font-weight: 500; color: var(--primary);">${Math.round(bus.eta)} min</div>
+                                <div style="font-size: 12px; color: var(--text-secondary);">ETA</div>
+                            </div>
+                        </div>
+                        <div class="confidence-bar" style="margin-top: 12px;">
+                            <div class="confidence-fill" style="width: ${80 + Math.random() * 20}%"></div>
+                        </div>
+                    </div>
+                `).join('')}
+
+                <h4 style="margin: 24px 0 16px;">📍 Stops (${route.stops})</h4>
+                ${data.stops.slice(0, route.stops).map((stop, i) => `
+                    <div style="padding: 16px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <strong>${stop.name}</strong><br>
+                            <span style="font-size: 13px; color: var(--text-secondary);">Stop ${i + 1}</span>
+                        </div>
+                        <div style="text-align: right; color: var(--primary); font-weight: 500;">
+                            ${Math.floor(Math.random() * 15) + 5} min
+                        </div>
+                    </div>
+                `).join('')}
+
+                <button class="action-btn" onclick="addAlert('${route.id}')">
+                    🔔 Set Alert for this Route
+                </button>
+                <button class="action-btn secondary" onclick="map.setView([${route.origin === 'Karur New Bus Stand' ? '10.9577, 78.0766' : '10.9620, 78.0750'}], 14); closeSheet(); document.querySelector('[data-tab=\\'map\\']').click();">
+                    🗺️ View on Map
+                </button>
+            `;
+            openSheet();
+        }
+
+        function showStopDetail(stopId) {
+            const stop = data.stops.find(s => s.id === stopId);
+            const nearbyBuses = data.buses.slice(0, stop.buses);
+            
+            document.getElementById('sheetTitle').textContent = stop.name;
+            document.getElementById('sheetContent').innerHTML = `
+                <div style="margin-bottom: 24px;">
+                    <div style="font-size: 16px; color: var(--text-secondary);">${stop.address}</div>
+                </div>
+
+                <h4 style="margin-bottom: 16px;">🚌 Buses Arriving (${stop.buses})</h4>
+                ${nearbyBuses.map(bus => {
+                    const route = data.routes.find(r => r.id === bus.route);
+                    return `
+                        <div style="background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%); padding: 16px; border-radius: 12px; margin-bottom: 12px; border-left: 4px solid var(--warning);">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <strong style="color: #e65100;">Route ${bus.route}</strong><br>
+                                    <span style="font-size: 13px; color: var(--text-secondary);">${route.name}</span>
+                                </div>
+                                <div style="text-align: right;">
+                                    <div style="font-size: 28px; font-weight: 500; color: #e65100;">${Math.round(bus.eta)} min</div>
+                                    <div style="font-size: 12px; color: var(--text-secondary);">ETA</div>
+                                </div>
+                            </div>
+                            <div class="confidence-bar" style="margin-top: 12px;">
+                                <div class="confidence-fill" style="width: ${Math.round(75 + Math.random() * 25)}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+
+                <button class="action-btn" onclick="map.setView([${stop.lat}, ${stop.lon}], 16); closeSheet(); document.querySelector('[data-tab=\\'map\\']').click();">
+                    🗺️ View on Map
+                </button>
+            `;
+            openSheet();
+        }
+
+        function showBusDetail(busId) {
+            const bus = data.buses.find(b => b.id === busId);
+            const route = data.routes.find(r => r.id === bus.route);
+            
+            document.getElementById('sheetTitle').textContent = `Bus ${bus.id}`;
+            document.getElementById('sheetContent').innerHTML = `
+                <div style="background: linear-gradient(135deg, #e8f0fe 0%, #f1f8ff 100%); padding: 20px; border-radius: 12px; margin-bottom: 24px;">
+                    <h3 style="color: var(--primary); margin-bottom: 8px;">Route ${bus.route}</h3>
+                    <div style="color: var(--text-secondary);">${route.name}</div>
+                </div>
+
+                <div class="detail-stat">
+                    <div class="stat-box">
+                        <div class="stat-value">${Math.round(bus.speed)}</div>
+                        <div class="stat-label">km/h</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" style="color: var(--success);">${Math.round(bus.eta)}</div>
+                        <div class="stat-label">min ETA</div>
+                    </div>
+                </div>
+
+                <div style="background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%); padding: 16px; border-radius: 12px; margin-bottom: 16px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span style="font-size: 32px;">🔔</span>
+                        <div style="flex: 1;">
+                            <strong style="color: #e65100;">Set Alert</strong><br>
+                            <span style="font-size: 14px; color: var(--text-secondary);">Get notified when this bus is 5 minutes away</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="action-btn" onclick="addAlert('${bus.route}')">
+                    Enable Notification
+                </button>
+                <button class="action-btn secondary" onclick="showRouteDetail('${bus.route}')">
+                    View Full Route
+                </button>
+            `;
+            openSheet();
+        }
+
+        function toggleFavorite(id, type) {
+            const index = data.favorites.indexOf(id);
+            if (index === -1) {
+                data.favorites.push(id);
+                showToast('❤️ Added to favorites!');
+            } else {
+                data.favorites.splice(index, 1);
+                showToast('Removed from favorites');
+            }
+            localStorage.setItem('busFavorites', JSON.stringify(data.favorites));
+            renderRoutes(document.getElementById('searchInput').value);
+        }
+
+        function addAlert(routeId) {
+            if (!data.alerts.includes(routeId)) {
+                data.alerts.push(routeId);
+                localStorage.setItem('busAlerts', JSON.stringify(data.alerts));
+                showToast('🔔 Alert enabled!');
+            } else {
+                showToast('Alert already enabled');
+            }
+            closeSheet();
+        }
+
+        function removeAlert(routeId) {
+            data.alerts = data.alerts.filter(a => a !== routeId);
+            localStorage.setItem('busAlerts', JSON.stringify(data.alerts));
+            showToast('Alert removed');
+            showAlerts();
+        }
+
+        function openSheet() {
+            document.getElementById('bottomSheet').classList.add('active');
+        }
+
+        function closeSheet() {
+            document.getElementById('bottomSheet').classList.remove('active');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function startRealTimeUpdates() {
+            setInterval(() => {
+                data.buses.forEach(bus => {
+                    bus.lat += (Math.random() - 0.5) * 0.0008;
+                    bus.lon += (Math.random() - 0.5) * 0.0008;
+                    if (bus.eta > 0) bus.eta = Math.max(0, bus.eta - 0.1);
+                });
+                if (currentTab === 'map') updateMapMarkers();
+            }, 3000);
+        }
+
+        // Add swipe to close for bottom sheet
+        let startY = 0;
+        document.getElementById('bottomSheet').addEventListener('touchstart', (e) => {
+            startY = e.touches[0].clientY;
+        });
+
+        document.getElementById('bottomSheet').addEventListener('touchmove', (e) => {
+            const currentY = e.touches[0].clientY;
+            const diff = currentY - startY;
+            if (diff > 0) {
+                document.getElementById('bottomSheet').style.transform = `translateY(${diff}px)`;
+            }
+        });
+
+        document.getElementById('bottomSheet').addEventListener('touchend', (e) => {
+            const sheet = document.getElementById('bottomSheet');
+            const transform = sheet.style.transform;
+            const translateY = parseInt(transform.replace('translateY(', '').replace('px)', '')) || 0;
+            
+            if (translateY > 100) {
+                closeSheet();
+            }
+            sheet.style.transform = '';
+        });
+    </script>
+</body>
+</html>
